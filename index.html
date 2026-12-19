@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ascolta</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
@@ -59,9 +61,10 @@
   #tasto {
     flex: 0 0 auto;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: .5em;
+    gap: .1em;
     width: 100%;
     height: 26vh;
     min-height: 150px;
@@ -82,6 +85,19 @@
   #tasto:focus-visible { outline: 8px solid var(--inchiostro); outline-offset: -8px; }
   #tasto[aria-pressed="true"] { background: var(--rosso); }
   #tasto:disabled { background: #6B7280; }
+
+  #riga { display: flex; align-items: center; justify-content: center; gap: .5em; line-height: 1.1; }
+  #dedica {
+    display: flex;
+    align-items: center;
+    gap: .4em;
+    font-size: clamp(1.3rem, 3.2vw, 2.25rem);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  #dedica svg { width: 1em; height: 1em; flex: 0 0 auto; fill: #FF4A5A; }
+  /* Sul tasto rosso un cuore rosso sparirebbe: lì diventa bianco. */
+  #tasto[aria-pressed="true"] #dedica svg { fill: var(--bianco); }
 
   #spia {
     display: none;
@@ -105,7 +121,10 @@
 <div id="avviso" role="alert"></div>
 
 <button id="tasto" type="button" aria-pressed="false">
-  <span id="spia"></span><span id="scritta">Ascolta</span>
+  <span id="riga"><span id="spia"></span><span id="scritta">Ascolta</span></span>
+  <span id="dedica">Fatto per il mitico nonno Pietro
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.500 2 5.420 4.420 3 7.500 3c1.740 0 3.410.81 4.500 2.090C13.090 3.810 14.760 3 16.500 3 19.580 3 22 5.420 22 8.500c0 3.780-3.400 6.860-8.550 11.540L12 21.350z"/></svg>
+  </span>
 </button>
 
 <script>
