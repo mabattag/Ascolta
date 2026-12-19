@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ascolta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* Carta gialla e inchiostro blu scuro: la coppia più leggibile per chi vede poco. */
+  :root {
+    --carta: #FFEB8F;
+    --inchiostro: #10214A;
+    --blu: #1B3A8C;
+    --rosso: #A8201A;
+    --bianco: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    display: flex;
+    flex-direction: column;
+    background: var(--carta);
+    color: var(--inchiostro);
+    font-family: "Atkinson Hyperlegible", -apple-system, system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
+    overflow: hidden;
+  }
+
+  #foglio {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(env(safe-area-inset-top) + 4vh) calc(env(safe-area-inset-right) + 5vw) 4vh calc(env(safe-area-inset-left) + 5vw);
+  }
+  #testo, #invito {
+    font-size: clamp(2.25rem, 6.2vw, 4.75rem);
+    line-height: 1.3;
+    font-weight: 700;
+    overflow-wrap: break-word;
+  }
+  #invito { font-weight: 400; opacity: .7; }
+  #testo:empty { display: none; }
+  #testo:not(:empty) + #invito { display: none; }
+
+  #avviso {
+    flex: 0 0 auto;
+    padding: 2vh 5vw;
+    background: var(--inchiostro);
+    color: var(--carta);
+    font-size: clamp(1.4rem, 3.4vw, 2.25rem);
+    line-height: 1.3;
+  }
+  #avviso:empty { display: none; }
+
+  #tasto {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5em;
+    width: 100%;
+    height: 26vh;
+    min-height: 150px;
+    padding: 0 5vw calc(env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    background: var(--blu);
+    color: var(--bianco);
+    font: inherit;
+    font-weight: 700;
+    font-size: clamp(3rem, 9vw, 6.5rem);
+    letter-spacing: .01em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #tasto:focus-visible { outline: 8px solid var(--inchiostro); outline-offset: -8px; }
+  #tasto[aria-pressed="true"] { background: var(--rosso); }
+  #tasto:disabled { background: #6B7280; }
+
+  #spia {
+    display: none;
+    width: .5em;
+    height: .5em;
+    border-radius: 50%;
+    background: var(--bianco);
+  }
+  #tasto[aria-pressed="true"] #spia { display: block; animation: battito 1.2s ease-in-out infinite; }
+  @keyframes battito { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { #spia { animation: none !important; } }
+</style>
+</head>
+<body>
+
+<main id="foglio">
+  <p id="testo"></p>
+  <p id="invito">Tocca il tasto blu. Le parole compaiono qui.</p>
+</main>
+
+<div id="avviso" role="alert"></div>
+
+<button id="tasto" type="button" aria-pressed="false">
+  <span id="spia"></span><span id="scritta">Ascolta</span>
+</button>
+
+<script>
+(function () {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var foglio = document.getElementById('foglio');
+  var testo = document.getElementById('testo');
+  var avviso = document.getElementById('avviso');
+  var tasto = document.getElementById('tasto');
+  var scritta = document.getElementById('scritta');
+
+  var attivo = false;     // l'utente vuole ascoltare
+  var rec = null;         // riconoscitore in corso
+  var fisso = '';         // testo dei tratti già conclusi
+  var corrente = '';      // testo del tratto in corso
+  var partenza = 0;       // quando è partito l'ultimo tratto
+  var arrivato = false;   // l'ultimo tratto ha prodotto parole
+  var avvii_vuoti = 0;    // tratti finiti subito e senza parole
+  var blocco = null;      // blocco dello spegnimento schermo
+
+  // Niente viene salvato: il testo vive solo in queste variabili.
+
+  if (!SR) {
+    tasto.disabled = true;
+    avviso.textContent = 'Questo browser non riconosce la voce. Apri la pagina con Safari.';
+    return;
+  }
+
+  function mostra() {
+    var t = (fisso + ' ' + corrente).replace(/\s+/g, ' ').trim();
+    testo.textContent = t;
+    foglio.scrollTop = foglio.scrollHeight;
+  }
+
+  function chiudiTratto() {
+    fisso = (fisso + ' ' + corrente).replace(/\s+/g, ' ').trim();
+    corrente = '';
+    // Tiene solo le ultime righe: la pagina resta veloce anche dopo ore.
+    if (fisso.length > 4000) {
+      fisso = fisso.slice(-3000);
+      fisso = fisso.slice(fisso.indexOf(' ') + 1);
+    }
+  }
+
+  function aspetto(acceso) {
+    tasto.setAttribute('aria-pressed', acceso ? 'true' : 'false');
+    scritta.textContent = acceso ? 'Ferma' : 'Ascolta';
+  }
+
+  function schermoAcceso(si) {
+    try {
+      if (si && navigator.wakeLock) {
+        navigator.wakeLock.request('screen').then(function (b) { blocco = b; }, function () {});
+      } else if (!si && blocco) {
+        blocco.release().catch(function () {});
+        blocco = null;
+      }
+    } catch (e) {}
+  }
+
+  function ferma(messaggio) {
+    attivo = false;
+    aspetto(false);
+    schermoAcceso(false);
+    avviso.textContent = messaggio || '';
+    if (rec) { try { rec.stop(); } catch (e) {} }
+  }
+
+  function avviaTratto() {
+    rec = new SR();
+    rec.lang = 'it-IT';
+    rec.continuous = true;
+    rec.interimResults = true;
+    arrivato = false;
+    partenza = Date.now();
+
+    rec.onresult = function (e) {
+      var s = '';
+      for (var i = 0; i < e.results.length; i++) s += e.results[i][0].transcript + ' ';
+      corrente = s;
+      arrivato = true;
+      avvii_vuoti = 0;
+      mostra();
+    };
+
+    rec.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        ferma('Il microfono non è permesso. In Impostazioni, Safari, consenti il microfono e attiva la Dettatura.');
+      } else if (e.error === 'audio-capture') {
+        ferma('Il microfono non risponde. Tocca Ascolta per riprovare.');
+      } else if (e.error === 'network') {
+        ferma('Manca la connessione a internet. Tocca Ascolta per riprovare.');
+      }
+      // "no-speech" e "aborted": si riparte da solo in onend.
+    };
+
+    rec.onend = function () {
+      chiudiTratto();
+      mostra();
+      rec = null;
+      if (!attivo) return;
+      // Safari chiude l'ascolto dopo una pausa: si riparte senza chiedere nulla.
+      if (!arrivato && Date.now() - partenza < 1500) avvii_vuoti++;
+      if (avvii_vuoti >= 4) {
+        avvii_vuoti = 0;
+        ferma('L’ascolto si è interrotto. Tocca Ascolta per riprendere.');
+        return;
+      }
+      setTimeout(function () {
+        if (!attivo) return;
+        try { avviaTratto(); }
+        catch (e) { ferma('L’ascolto si è interrotto. Tocca Ascolta per riprendere.'); }
+      }, 250);
+    };
+
+    rec.start();
+  }
+
+  tasto.addEventListener('click', function () {
+    if (attivo) { ferma(''); return; }
+    // Ogni nuovo ascolto parte da un foglio pulito.
+    fisso = '';
+    corrente = '';
+    avvii_vuoti = 0;
+    avviso.textContent = '';
+    mostra();
+    attivo = true;
+    aspetto(true);
+    schermoAcceso(true);
+    try { avviaTratto(); }
+    catch (e) { ferma('Non riesco ad avviare l’ascolto. Tocca Ascolta per riprovare.'); }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && attivo) ferma('');
+  });
+})();
+</script>
+</body>
+</html>
