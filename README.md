@@ -15,7 +15,7 @@ Non ci sono menu, impostazioni o account.
 
 ## Cosa serve
 
-- Un iPad o un iPhone con **Safari**. Su altri browser può non funzionare.
+- Un iPad o un iPhone con **Safari**. Su altri browser può non funzionare. Provata su un iPad con iPadOS 16.7.
 - La connessione a internet.
 - In Impostazioni → Safari → Microfono: **Consenti**.
 - In Impostazioni → Generali → Tastiera: **Abilita dettatura** attiva.
@@ -35,3 +35,7 @@ La pagina non salva e non invia nulla per conto suo: il testo esiste solo sullo 
 ## Usarla per qualcun altro
 
 Tutto sta in un unico file, `index.html`, più l'icona `apple-touch-icon.png`. Puoi copiare il repository, cambiare la dedica scritta sotto il tasto e la lingua (`it-IT` nel codice), e pubblicarlo con GitHub Pages.
+
+## Licenza
+
+Licenza MIT: puoi usare, copiare e modificare liberamente questo progetto, mantenendo la nota di copyright. Il testo completo è nel file `LICENSE`.
